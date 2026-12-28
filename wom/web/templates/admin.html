@@ -125,7 +125,7 @@
         <select name="summary_model">
           {% for model in models %}
             <option value="{{ model }}"
-              {{ 'selected' if model == config.get('summary_model') }}>{{ model }}</option>
+              {{ 'selected' if model == replaced_models.get(config.get('summary_model'), config.get('summary_model')) }}>{{ model }}</option>
           {% endfor %}
         </select>
       </label>
@@ -154,7 +154,7 @@
           <option value="">same as above</option>
           {% for model in models %}
             <option value="{{ model }}"
-              {{ 'selected' if model == config.get('group_model') }}>{{ model }}</option>
+              {{ 'selected' if model == replaced_models.get(config.get('group_model'), config.get('group_model')) }}>{{ model }}</option>
           {% endfor %}
         </select>
       </label>

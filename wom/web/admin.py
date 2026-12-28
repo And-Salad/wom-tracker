@@ -40,7 +40,7 @@ from ..config import (
     tracked_usernames,
 )
 from ..sessions import MAX_SESSION_HOURS
-from ..summaries import SUMMARY_EFFORTS, SUMMARY_MODELS
+from ..summaries import REPLACED_MODELS, SUMMARY_EFFORTS, SUMMARY_MODELS
 from ..updater import backfill_player, update_all
 from ..util import fmt_ago, fmt_datetime, fmt_int, parse_api_time
 from .hooks import public_url
@@ -227,6 +227,7 @@ def settings():
     return render_template(
         "admin.html", page="admin", config=config, roster=roster, famous=famous,
         models=SUMMARY_MODELS, efforts=SUMMARY_EFFORTS,
+        replaced_models=REPLACED_MODELS,
         env_keys=ENV_KEYS, zones=COMMON_ZONES,
         job=current_app.config["JOBS"].status(),
         tripwire=tripwire.status() if tripwire else None,
