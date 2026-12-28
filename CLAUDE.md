@@ -30,10 +30,10 @@ with a message about App Execution Aliases. `py` is the real launcher there,
 but it is the system interpreter and has none of this project's packages, so it
 answers `--version` and then fails on the first import.
 
-There are two environments on purpose - `.venv` is the shipped runtime (3.14)
-and `.venv-floor` is the interpreter floor (3.12) that `wom/runtime.py`
-enforces. Build against `.venv`; reach for the floor only when a change uses
-something recent. CI runs both.
+There are two environments on purpose - `.venv` is a current runtime (3.14
+or 3.15, and 3.15 is what ships) and `.venv-floor` is the interpreter floor
+(3.12) that `wom/runtime.py` enforces. Build against `.venv`; reach for the floor only when a change uses
+something recent. CI runs all three.
 
 The browser tests are `npm test` (Node 22+, from `tests/js/`).
 
@@ -50,7 +50,7 @@ so a depth-limited sweep comes back empty and looks like proof.
 The dev server is `py web_app.py`, or the `wom` entry in `.claude/launch.json`
 via the preview tools. Never run it with Bash.
 
-Four CI jobs gate a merge: the suite on 3.12 and 3.14, the browser tests,
+Four CI jobs gate a merge: the suite on 3.12, 3.14 and 3.15, the browser tests,
 `ruff check .`, and a Dockerfile build. All four are required, and `main` is
 protected. `.githooks/pre-commit` runs ruff on staged Python if you enable it
 with `git config core.hooksPath .githooks`.

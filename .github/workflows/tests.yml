@@ -1,9 +1,13 @@
 # The suite, on the interpreters this actually runs on.
 #
-# The floor and the shipped runtime, which is what this pair has always been.
+# The floor, the shipped runtime, and the one between them.
 # 3.12 is what wom/runtime.py enforces - the oldest interpreter a clone should
-# need - and 3.14 is what the Dockerfile ships, because the container is ours
-# and may as well have the longer support window.
+# need - and 3.15 is what the Dockerfile ships, because the container is ours
+# and may as well have the longer support window. When dependabot moves that
+# line, this list has to move with it: nothing else runs the suite on it.
+#
+# 3.14 stays while branch protection on main requires "test (3.14)" by name.
+# Dropped here first, that check never reports and nothing can merge.
 #
 # They were both 3.12 for about an hour, when the floor was raised and the
 # base image had not moved yet. Testing the two ends is the arrangement worth
@@ -43,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.12", "3.14", "3.15"]
 
     steps:
       - uses: actions/checkout@v7
