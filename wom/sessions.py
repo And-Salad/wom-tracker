@@ -231,19 +231,59 @@ def attribute(database, zone, player, since, max_hours=MAX_SESSION_HOURS):
         (player["id"], since))]
 
     written = 0
-    # strict=False deliberately: this is a list zipped against itself
-    # offset by one, so the shorter tail is the point of the pairing.
-    for previous_at, reading_at in zip(readings, readings[1:], strict=False):
+    # The readings since the last one that moved, oldest first. All of them
+    # say the same thing, so a gain may be measured from any of them.
+    still = readings[:1]
+    for reading_at in readings[1:]:
         # Any metric moving means something was earned in that gap. Gating on
         # `overall` alone would miss a reading that only moved a boss count.
         moved = database.query_one(
             "SELECT 1 FROM metrics WHERE player_id=? AND captured_at=? LIMIT 1",
             (player["id"], reading_at))
         if moved is None:
+            still.append(reading_at)
             continue
+        previous_at = _before_lag(database, username, still, reading_at)
+        still = [reading_at]
         written += _split_one(database, zone, player, previous_at, reading_at,
                               max_hours, floor)
     return written
+
+
+# How long the hiscores may take to show a session that has ended. A logout
+# is read fifteen seconds after it and, if nothing had moved, two minutes
+# later (wom/live_fetch.py), so this covers both with room for a slow answer.
+# Not longer: not every client runs Dink, and an hour after a logout a gain
+# is as likely to be a session on a phone that nobody told us about.
+LAG_SECONDS = 600
+
+
+def _before_lag(database, username, still, reading_at):
+    """The reading a gain should be measured from: the last one, usually.
+
+    `still` is the run of readings before it that saw nothing move. When the
+    hiscores are slow, the last of those was taken *after* the logout, and
+    measured from there the gain has no logout beside it at all - so the
+    session was forgotten, and an evening that crossed midnight was credited
+    whole to the next day. Where that is what happened, this steps back to
+    the reading before the logout.
+
+    A login since changes nothing. The hiscores are frozen while somebody is
+    logged in, so a gain seen then still belongs to the session before.
+    """
+    previous_at = still[-1]
+    seen, previous = parse_api_time(reading_at), parse_api_time(previous_at)
+    since = (seen - timedelta(seconds=LAG_SECONDS)).strftime(
+        "%Y-%m-%dT%H:%M:%S.%fZ")
+    ends = [when for kind, when
+            in events_for(database, username, since, reading_at)
+            if kind == "logout" and when is not None and when <= seen]
+    if not ends or max(ends) > previous:
+        return previous_at      # no logout, or it already sits in the gap
+    earlier = [at for at in still if parse_api_time(at) < max(ends)]
+    # Empty where a reading since the logout did move: that one has the
+    # session, and this gain is something else.
+    return earlier[-1] if earlier else previous_at
 
 
 # How much earlier than our reading a session has to have ended before it is

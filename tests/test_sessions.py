@@ -670,3 +670,53 @@ def test_the_ordinary_session_is_untouched_by_the_floor(db, player):
     _trained(db, player, HOUR, PLAYED)
     assert attribute(db, zone(), player, "2026-09-01") > 0
     assert standing_at(db, player, "2026-09-04T20:30:00.000Z") == 51000.0
+
+
+# -- when the hiscores are slow to show it --------------------------------
+
+# Local midnight is 04:00 UTC. In at 01:00, out at 04:05, read fifteen
+# seconds later while the hiscores still showed the old figure, and again
+# two minutes after that - which is what wom/live_fetch.py does.
+SLOW = [("2026-09-05T00:50:00.000Z", 1000),
+        ("2026-09-05T04:05:15.000Z", 1000),
+        ("2026-09-05T04:07:16.000Z", 101000)]
+LATE = [("login", "2026-09-05T01:00:00.000000Z"),
+        ("logout", "2026-09-05T04:05:00.000000Z")]
+MIDNIGHT = "2026-09-05T04:00:00.000000Z"
+
+
+def test_a_session_the_hiscores_were_slow_to_show_keeps_its_evening(db, player):
+    """The first reading after the logout saw nothing, so the gain was
+    measured from *after* the session, found no session there, and the whole
+    evening went to the next day."""
+    from wom.sessions import attribute
+    _trained(db, player, SLOW, LATE)
+    assert attribute(db, zone(), player, "2026-09-01") > 0
+    assert 97000 < standing_at(db, player, MIDNIGHT) < 99000
+    assert standing_at(db, player, "2026-09-05T04:05:00.000000Z") == 101000
+
+
+def test_logging_straight_back_in_does_not_hide_the_session_before(db, player):
+    from wom.sessions import attribute
+    _trained(db, player, SLOW,
+             LATE + [("login", "2026-09-05T04:05:05.000000Z")])
+    attribute(db, zone(), player, "2026-09-01")
+    assert 97000 < standing_at(db, player, MIDNIGHT) < 99000
+
+
+def test_a_gain_long_after_a_logout_is_not_that_sessions(db, player):
+    """An hour on, it is as likely a phone that never reported a login."""
+    from wom.sessions import attribute
+    _trained(db, player, SLOW[:2] + [("2026-09-05T05:05:00.000Z", 101000)],
+             LATE)
+    assert attribute(db, zone(), player, "2026-09-01") == 0
+
+
+def test_a_session_already_seen_is_not_handed_a_second_gain(db, player):
+    """The first reading had it all. What moved after is something else."""
+    from wom.sessions import attribute
+    _trained(db, player, [SLOW[0], ("2026-09-05T04:05:15.000Z", 51000),
+                          SLOW[2]], LATE)
+    attribute(db, zone(), player, "2026-09-01")
+    assert standing_at(db, player, "2026-09-05T04:05:15.000Z") == 51000
+    assert 48000 < standing_at(db, player, MIDNIGHT) < 51000
