@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS runs (
     finished_at TEXT,
     ok_count    INTEGER DEFAULT 0,
     fail_count  INTEGER DEFAULT 0,
-    roster      INTEGER,                          -- players tracked at the time
+    roster      INTEGER,                          -- players it had to read
     trigger     TEXT,                             -- scheduled | manual | startup
     notes       TEXT
 );

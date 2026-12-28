@@ -112,11 +112,16 @@ class RecapStore:
                 (_utcnow(), trigger, roster))
         return cur.lastrowid
 
-    def finish_run(self, run_id, ok_count, fail_count, notes=""):
+    def finish_run(self, run_id, ok_count, fail_count, notes="", excused=0):
+        """Close a run. `excused` is how many failures it did not need.
+
+        They come off the roster, so that `roster` is how many players had to
+        be read for the run to count as having watched the group.
+        """
         conn = self.connect()
         with conn:
             conn.execute(
-                "UPDATE runs SET finished_at=?, ok_count=?, fail_count=?, notes=?"
-                " WHERE id=?",
-                (_utcnow(), ok_count, fail_count, notes, run_id),
+                "UPDATE runs SET finished_at=?, ok_count=?, fail_count=?, notes=?,"
+                " roster=roster-? WHERE id=?",
+                (_utcnow(), ok_count, fail_count, notes, excused, run_id),
             )
