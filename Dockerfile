@@ -1,4 +1,4 @@
-# The dashboard, the ten-minute update schedule and the summaries, in one
+# The dashboard, the hourly update schedule and the summaries, in one
 # container.
 # The charts are drawn in the browser, so nothing here needs a display.
 #
@@ -12,7 +12,7 @@
 # the oldest interpreter someone cloning this should need; this is the
 # newest one, because the container is ours and gets the longer support
 # window. CI runs the suite on both ends.
-FROM python:3.14.7-slim
+FROM python:3.15.2-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -56,5 +56,5 @@ VOLUME /data
 EXPOSE 8000
 
 # --with-scheduler is what makes this the whole application: one process runs
-# the ten-minute updates and the summaries as well as serving the pages.
+# the hourly updates and the summaries as well as serving the pages.
 CMD ["python", "web_app.py", "--host", "0.0.0.0", "--port", "8000", "--with-scheduler"]
