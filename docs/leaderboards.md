@@ -116,8 +116,9 @@ under that account's own branch in the tree below the group's, and carry no
 verdict: a note about one account is not something the calendar has an opinion
 about.
 
-Each stores a hash of its digest, so a player whose numbers have not moved is
-skipped rather than re-billed. A day costs well under a cent; a full set of
+Each stores a hash of its digest, so a window whose figures have not changed is
+skipped rather than re-billed. That holds only because a digest describes the
+account as the window closed: nothing in it may be read as of now. A day costs well under a cent; a full set of
 windows across six players is a few cents. The model and how hard it thinks
 are both set under Admin, and both move that figure - and the round-up may
 have its own of each. They are not the same job: a note is a paragraph of

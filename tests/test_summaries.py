@@ -345,3 +345,72 @@ def test_a_death_is_kept_but_never_reaches_a_recap(db, player, config):
         assert "Died" not in digest
         assert "1,200,000" not in digest
     assert "death" not in summaries.REPORTED_KINDS
+
+
+# -- a closed window stays closed -----------------------------------------
+
+def _read(db, player, when, xp, level=40):
+    db.save_snapshot(player["id"], {"createdAt": when, "data": {
+        "skills": {name: {"experience": xp, "level": level, "rank": 1}
+                   for name in ("attack", "overall")},
+        "computed": {"ehp": {"value": xp / 1000}, "ehb": {"value": 1.5}}}})
+
+
+def _iso(moment):
+    from datetime import timezone
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+@pytest.mark.parametrize("period", ["day", "week", "month"])
+def test_playing_on_does_not_change_a_finished_window(db, player, config,
+                                                      period):
+    """The hash decides whether a note is paid for again. With today's total
+    in the digest, one player's failed note had everyone who had played since
+    rewritten too, every hour until it went through."""
+    from datetime import datetime, timedelta, timezone
+
+    from conftest import record_runs
+
+    from wom import periods, summaries, winners
+
+    # A fixed Thursday, so the week is over but its month is not.
+    window = periods.latest_window(
+        period, datetime(2026, 9, 17, 16, tzinfo=timezone.utc))
+    _read(db, player, _iso(window.start - timedelta(hours=1)), 1000)
+    _read(db, player, _iso(window.end - timedelta(hours=1)), 5000)
+
+    def digests():
+        row = db.player_by_username(player["username"])
+        return [summaries.build_digest(db, config, row, window)] + [
+            summaries.build_group_digest(db, config, [row], window, board)
+            for board in winners.BOARDS]
+
+    before = digests()
+    assert "5,000 total XP" in before[0]
+    assert "Efficient hours by then: 5.0 played, 1.5 bossed" in before[0]
+
+    # Two more days, played and polled.
+    for days in (1, 2):
+        _read(db, player, _iso(window.end + timedelta(days=days)),
+              5000 + days * 90000, 60)
+    record_runs(db, 1, [(window.end + timedelta(days=n)).strftime("%Y-%m-%d")
+                        for n in range(3)])
+    db.save_player_details({"id": 1, "username": "zezima",
+                            "displayName": "Zezima", "type": "regular",
+                            "ehp": 999.0, "ehb": 99.0})
+    assert digests() == before
+
+
+def test_the_level_survives_a_session_divided_at_midnight(db, player, config):
+    """Attribution writes a row at the very moment a day closes, carrying a
+    value and no level."""
+    from datetime import timedelta
+
+    from wom import periods, summaries
+
+    window = periods.latest_window("day")
+    _read(db, player, _iso(window.start + timedelta(hours=1)), 1000)
+    db.record_derived_state(player["id"], _iso(window.end),
+                            [("skill", "overall", 4000)])
+    digest = summaries.build_digest(db, config, player, window)
+    assert "total level 40, 4,000 total XP" in digest

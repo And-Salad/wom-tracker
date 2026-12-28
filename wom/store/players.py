@@ -171,14 +171,23 @@ class PlayerStore:
         once in the landmark line, once in the Players table and once in the
         standings - and three of the five had no time bound at all, which is
         how a digest about August came to open with "Total level now".
+
+        The level is the newest one known rather than the newest row's. A row
+        session attribution worked out carries a value and no level, and it
+        writes one at midnight - which is exactly when a window closes.
         """
-        sql = ("SELECT level, value FROM metrics WHERE player_id=?"
-               " AND kind='skill' AND metric='overall'")
+        held = (" FROM metrics WHERE player_id=? AND kind='skill'"
+                " AND metric='overall'")
         params = [player_id]
+        bound = ""
         if when:
-            sql += " AND captured_at<=?"
+            bound = " AND captured_at<=?"
             params.append(when)
-        return self.query_one(sql + " ORDER BY captured_at DESC LIMIT 1", params)
+        newest = " ORDER BY captured_at DESC LIMIT 1"
+        return self.query_one(
+            "SELECT (SELECT level" + held + bound + " AND level IS NOT NULL"
+            + newest + ") AS level, value" + held + bound + newest,
+            params + params)
 
     def players(self):
         return self.query("SELECT * FROM players ORDER BY display_name COLLATE NOCASE")
