@@ -474,6 +474,11 @@ def polled_days(database, players, start, end):
     a seventh account would blank every day behind it. Runs are stamped UTC
     and days are local, so they are moved before they are counted.
 
+    Every player it *needed*, that is: a celebrity that failed, or an account
+    the hiscores no longer list, has already come off the run's roster (see
+    updater.update_all). One renamed account used to blank the calendar for
+    everyone, every day until somebody noticed.
+
     (Whether every account *now* included was on file through the day is a
     different test, and gains_by_day's "measured" answers it.)
     """

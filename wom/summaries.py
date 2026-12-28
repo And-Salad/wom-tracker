@@ -290,19 +290,28 @@ def _reported(database, player_ids, since, until, limit=40):
 # -- the digest -----------------------------------------------------------
 
 def build_digest(database, config, player, window):
-    """Everything Claude is told about one player's window, as plain text."""
+    """Everything Claude is told about one player's window, as plain text.
+
+    Everything as it stood when the window closed, never as it stands now.
+    The hash of this decides whether a note is written again, and with
+    today's total in it a finished window looked changed every time the
+    player gained anything: one player's failed note then had the whole group
+    written, and paid for, again on every run until it went through.
+    """
     since, until = window.start_iso(), window.end_iso()
     lines = ["Player: {}".format(player["display_name"]),
              "Account type: {}".format(pretty_metric(player["type"] or "unknown")),
              "Period: {} ({})".format(window.label, _period_noun(window.period))]
     lines += _coverage(database, player, window)
 
-    overall = database.overall_at(player["id"])
+    overall = database.overall_at(player["id"], until)
     if overall:
-        lines.append("Total level now: {}   Total XP now: {}".format(
+        lines.append("At the end of the period: total level {}, {} total XP".format(
             fmt_int(overall["level"]), fmt_int(overall["value"])))
-    lines.append("Efficient hours: {} played, {} bossed".format(
-        fmt_hours(player["ehp"]), fmt_hours(player["ehb"])))
+    hours = database.values_at(player["id"], until, "computed")
+    if hours:
+        lines.append("Efficient hours by then: {} played, {} bossed".format(
+            fmt_hours(hours.get("ehp")), fmt_hours(hours.get("ehb"))))
 
     skills = database.metric_gains(player["id"], since, "skill", until=until)
     total_xp = sum(v for k, v in skills.items() if k != "overall")
@@ -394,6 +403,9 @@ def _week_context(database, players, window, board):
             for u, n in sorted(tally.items(), key=lambda kv: -kv[1]))))
 
     start, end = winners.month_range(window.end)
+    # As far as this week, and no further. Run on to today, the digest of a
+    # finished week changed daily, and was written again whenever asked.
+    end = min(end, window.end)
     points = winners.month_points(database, players, start, end, board=board)
     counted = winners.counted_days(database, players, start, end, board)
     lines.append("")
@@ -625,7 +637,8 @@ def build_group_digest(database, config, players, window, board="maxing"):
         milestones = [row["name"] for row in database.achievements(
             player_ids=[player["id"]], since=since, limit=25)
             if row["achieved_at"] and row["achieved_at"] < until]
-        overall = database.overall_at(player["id"])
+        # As the window closed, for the reason build_digest gives.
+        overall = database.overall_at(player["id"], until)
 
         lines.append("{} ({})".format(
             player["display_name"], pretty_metric(player["type"] or "unknown")))

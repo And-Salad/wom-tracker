@@ -39,7 +39,11 @@ def test_signing_in_will_not_be_redirected_off_the_site(client):
     admin lands on somebody else's page believing they arrived here.
     """
     for target in ("https://evil.example.com/x", "//evil.example.com/x",
-                   "/\\evil.example.com/x", "http://evil.example.com"):
+                   "/\\evil.example.com/x", "http://evil.example.com",
+                   # Tabs and newlines are dropped on the way out, which
+                   # turns each of these into the second one above.
+                   "/%09/evil.example.com/x", "/%0A/evil.example.com/x",
+                   "/%0D%0A/evil.example.com/x"):
         response = client.post("/admin/login?next=" + target,
                                data={"password": "test-password"})
         assert response.headers["Location"] == "/admin", target

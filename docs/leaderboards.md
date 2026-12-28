@@ -28,7 +28,8 @@ It colours a calendar by who took each day. On **Maxing**: whoever reached a 99
 takes it, two beat one, and failing that it goes on experience counted only up
 to level 99 in each skill - so an account with everything maxed cannot take a
 day off people still climbing. A day is blank unless the tracker actually polled
-everyone that day. A month goes to the best average across its days, and is not
+everyone in the group that day; an account the hiscores no longer list counts as
+polled, so one rename does not blank the day for everybody. A month goes to the best average across its days, and is not
 awarded at all unless a fortnight of them counted. Mousing over the description
 on the page gives the whole rule.
 
@@ -115,8 +116,9 @@ under that account's own branch in the tree below the group's, and carry no
 verdict: a note about one account is not something the calendar has an opinion
 about.
 
-Each stores a hash of its digest, so a player whose numbers have not moved is
-skipped rather than re-billed. A day costs well under a cent; a full set of
+Each stores a hash of its digest, so a window whose figures have not changed is
+skipped rather than re-billed. That holds only because a digest describes the
+account as the window closed: nothing in it may be read as of now. A day costs well under a cent; a full set of
 windows across six players is a few cents. The model and how hard it thinks
 are both set under Admin, and both move that figure - and the round-up may
 have its own of each. They are not the same job: a note is a paragraph of

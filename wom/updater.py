@@ -23,12 +23,16 @@ class PlayerResult:
     """What one player's pass did. Deliberately small: these travel through a
     queue to the UI thread, so they must not pin whole API payloads in memory."""
 
-    def __init__(self, username, ok, message="", imported=0, milestones=0):
+    def __init__(self, username, ok, message="", imported=0, milestones=0,
+                 absent=False):
         self.username = username
         self.ok = ok
         self.message = message
         self.imported = imported      # historic snapshots pulled in on this pass
         self.milestones = milestones  # achievements seen for the first time
+        # Failed because there is nobody to read - renamed, banned, or never
+        # stored - rather than because we could not look. See update_all.
+        self.absent = absent
 
     def __repr__(self):
         return "<PlayerResult {} {}>".format(self.username,
@@ -126,7 +130,15 @@ def update_all(client, database, usernames, trigger="manual", progress=None,
             found, "" if found == 1 else "s"))
     headline.extend("{}: {}".format(r.username, r.message) for r in failed[:10])
     place_sessions(database, usernames)
-    database.finish_run(run_id, ok, len(failed), "; ".join(headline))
+    # Failures that say nothing about whether the group was watched. A
+    # celebrity is not in the competition, and an account that is not there
+    # to be read was looked for and answered. Counted against the run, either
+    # one failed every run for as long as it stayed on the list, and the
+    # calendar went blank for everybody - see winners.polled_days.
+    excused = sum(1 for r in failed
+                  if r.absent or r.username.lower() in thin)
+    database.finish_run(run_id, ok, len(failed), "; ".join(headline),
+                        excused=excused)
     log.info("update run finished: %d ok, %d failed, %d imported, %d milestones",
              ok, len(failed), imported, found)
     return results
@@ -149,7 +161,7 @@ def update_one(client, database, username, say=None, thin=False, reader=None,
     if row is None:
         player_id, message = register(client, database, username)
         if player_id is None:
-            return PlayerResult(username, False, message)
+            return PlayerResult(username, False, message, absent=True)
         row = database.player_by_username(username)
         # The run asked for the types it already tracked; this one may be new.
         refresh_rates(client, database,
@@ -173,7 +185,8 @@ def update_one(client, database, username, say=None, thin=False, reader=None,
             # follow by hand - wom/renames.py says why it is not automatic.
             database.mark_missing(player_id)
             return PlayerResult(username, False,
-                                "not on the hiscores - renamed?", imported)
+                                "not on the hiscores - renamed?", imported,
+                                absent=True)
         except hiscores.HiscoresError as exc:
             log.warning("hiscores failed for %s: %s", username, exc)
             failure = _from_wise_old_man(client, database, username)

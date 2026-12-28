@@ -445,3 +445,63 @@ def test_storing_a_reading_does_not_read_the_whole_account(db, player):
     assert any("idx_snapshots_payload" in d for d in details), details
     assert not any(d.startswith("SCAN m") or d.startswith("SCAN metrics")
                    for d in details), details
+
+
+# -- what one missing account may cost everybody else ---------------------
+
+class SomeHiscores(FakeHiscores):
+    """Raises whatever it is told to for some names, and answers the rest."""
+
+    def __init__(self, failing):
+        super().__init__()
+        self.failing = failing
+
+    def fetch(self, username, *args, **kwargs):
+        if username.lower() in self.failing:
+            raise self.failing[username.lower()]
+        return super().fetch(username, *args, **kwargs)
+
+
+def _watched(db, failing, thin=(), client=None):
+    """Whether a run over three accounts counts as having watched the group."""
+    from datetime import datetime, timedelta, timezone
+
+    from wom import winners
+
+    names = ("ann", "bob", "lynx")
+    for pid, name in enumerate(names, start=1):
+        db.save_player_details({"id": pid, "username": name,
+                                "displayName": name, "type": "regular"})
+        db.mark_backfilled(pid)
+    update_all(client or FakeClient(), db, names, reader=SomeHiscores(failing),
+               thin=thin)
+    group = [p for p in db.players() if p["username"] not in thin]
+    now = datetime.now(timezone.utc)
+    return bool(winners.polled_days(db, group, now - timedelta(days=1),
+                                    now + timedelta(days=1)))
+
+
+GONE = HiscoresNotFound("not on the hiscores", 404)
+
+
+def test_a_renamed_account_does_not_blank_the_day_for_everyone(db):
+    """It failed every run until somebody noticed, and no run that failed
+    counted - so the calendar went blank for the whole group."""
+    assert _watched(db, {"bob": GONE})
+
+
+def test_a_celebrity_that_cannot_be_read_costs_the_group_nothing(db):
+    """Not in the competition, so no evidence about it either way."""
+    assert _watched(db, {"lynx": HiscoresError("down")}, thin=("lynx",),
+                    client=FakeClient(fail_fetch=True))
+
+
+def test_a_friend_we_could_not_look_at_still_spoils_the_run(db):
+    """The rule itself: silence means nothing unless somebody asked."""
+    assert not _watched(db, {"bob": HiscoresError("down")},
+                        client=FakeClient(fail_fetch=True))
+
+
+def test_a_run_that_found_nobody_is_not_a_run_that_watched(db):
+    """Every name missing is the hiscores failing, not three renames."""
+    assert not _watched(db, {"ann": GONE, "bob": GONE, "lynx": GONE})

@@ -118,8 +118,14 @@ def safe_next(target):
     A path, and only a path. "//evil.example" and "/\\evil.example" both begin
     with a slash and are protocol-relative URLs rather than paths, which is
     the shape this check exists to refuse.
+
+    Nor anything with a control character in it. Browsers and the URL parser
+    behind redirect() both drop tabs and newlines, so "/<tab>/evil.example"
+    passed as a path here and went out as "//evil.example".
     """
     if not target or not target.startswith("/"):
+        return None
+    if any(ord(char) < 32 or ord(char) == 127 for char in target):
         return None
     if target[1:2] in ("/", "\\"):
         return None
