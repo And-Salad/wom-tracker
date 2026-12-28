@@ -32,8 +32,8 @@ RuneLite plugin reports a login or a logout - see
 [The schedule, and what is stored](data.md#session-logins). It sits outside
 the tripwire on
 purpose - a login that is refused is gone for good, where everything the
-tripwire protects can be fetched again - and is capped at thirty calls per
-player per five minutes instead.
+tripwire protects can be fetched again - and is capped at two hundred
+calls per player per five minutes instead.
 
 ### Knowing who is calling
 
