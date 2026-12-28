@@ -106,6 +106,17 @@ def requires_login(view):
 
 # -- signing in -----------------------------------------------------------
 
+def same_secret(given, held):
+    """Whether two secrets match, in constant time and in any alphabet.
+
+    compare_digest raises on a str with anything outside ASCII in it, so a
+    password with an accent in it - typed wrong, or set that way - was a 500
+    rather than an answer. Bytes have no such limit.
+    """
+    return hmac.compare_digest(given.encode("utf-8", "surrogateescape"),
+                               held.encode("utf-8", "surrogateescape"))
+
+
 def safe_next(target):
     """Where to go after signing in, when the URL names somewhere on this site.
 
@@ -145,7 +156,7 @@ def login():
         waiting = sign_in.take(address)
         if waiting:
             error = "Too many attempts. Try again in {} seconds.".format(waiting)
-        elif hmac.compare_digest(request.form.get("password", ""), admin_password()):
+        elif same_secret(request.form.get("password", ""), admin_password()):
             sign_in.refund(address)
             session["wom_admin"] = True
             session.permanent = True
@@ -280,7 +291,7 @@ def save_settings():
         # 403 to on every request, looking for all the world like the key was
         # never cleared. The markup asks not to be filled; this is what
         # happens when something does it anyway.
-        if hmac.compare_digest(given, admin_password()):
+        if same_secret(given, admin_password()):
             flash("That is this dashboard's own password, not an API key - "
                   "your browser most likely filled it in. Nothing was stored.")
             continue
