@@ -302,7 +302,10 @@ def test_history_is_thinned_once_a_day_not_every_run(db, player, tmp_path):
 # players, two sets of API calls, and two sets of paid-for Claude calls.
 
 class _Settings(dict):
-    """A Config stand-in: the scheduler only reads keys and calls save()."""
+    """A Config stand-in: the scheduler reads keys, load()s and save()s."""
+
+    def load(self):
+        return self
 
     def save(self):
         return self
@@ -379,3 +382,38 @@ def test_a_job_that_raises_still_gives_the_flag_back():
     slots._run_job("scheduled")
     assert slots.claim() is True, "released even though the job raised"
     assert not config["last_run"], "and a failed pass is not recorded as done"
+
+
+def test_a_run_that_failed_is_not_tried_again_at_once():
+    """It stayed due, and the thread looks every twenty seconds - so a crash
+    that repeated was a full pass over every player three times a minute."""
+    from datetime import timezone
+
+    from wom import scheduler
+
+    def explode(trigger):
+        raise RuntimeError("the API fell over")
+
+    slots, _config = _scheduler(job=explode)
+    slots._run_job("scheduled")
+    now = datetime.now(timezone.utc)
+    assert slots.due(now) is False
+    assert slots.due(now + scheduler.FAILURE_WAIT) is True, "but it is retried"
+
+    slots.job = lambda trigger: None
+    slots._run_job("scheduled")
+    assert slots.due(now + timedelta(hours=1)) is True, "and forgotten after"
+
+
+def test_the_first_player_added_does_not_need_a_restart():
+    """The admin page saves through a Config of its own, and the scheduler
+    went on reading the empty roster it was started with."""
+    from wom.config import Config
+    from wom.scheduler import SlotScheduler
+
+    slots = SlotScheduler(Config(), lambda trigger: None)
+    assert slots.due() is False
+    admin = Config()
+    admin["usernames"] = ["Zezima"]
+    admin.save()
+    assert slots.due() is True

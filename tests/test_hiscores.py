@@ -142,6 +142,16 @@ def test_a_busy_answer_is_retried():
     assert len(reader.session.asked) == 3
 
 
+def test_a_long_wait_is_given_up_on_rather_than_slept_through(monkeypatch):
+    """One thread reads everybody, so an hour's sleep here was everyone's."""
+    waited = []
+    monkeypatch.setattr("wom.hiscores.time.sleep", waited.append)
+    reader = client(Reply(503, text="", headers={"Retry-After": "3600"}))
+    with pytest.raises(hiscores.HiscoresError):
+        reader.fetch("someone")
+    assert len(reader.session.asked) == 1 and 3600 not in waited
+
+
 def test_a_type_is_believed_only_where_the_table_is_current():
     """A dead hardcore's row stays on the hardcore table, frozen."""
     payload = fixture("player_a.json")

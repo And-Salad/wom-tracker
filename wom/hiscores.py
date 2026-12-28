@@ -23,6 +23,7 @@ import time
 import requests
 
 from .gameplay import slug
+from .util import MAX_RETRY_AFTER, retry_after
 
 log = logging.getLogger(__name__)
 
@@ -118,10 +119,13 @@ class HiscoresClient:
                 raise HiscoresNotFound(
                     "{} is not on the hiscores".format(username), 404)
             if resp.status_code == 429 or resp.status_code >= 500:
-                retry = resp.headers.get("Retry-After") or ""
-                delay = float(retry) if retry.isdigit() else 2 ** (attempt + 1)
+                delay = retry_after(resp.headers) or 2 ** (attempt + 1)
                 last = HiscoresError("the hiscores answered {}".format(
                     resp.status_code), resp.status_code)
+                # Told to stay away longer than a run can wait: say so now,
+                # and the caller has Wise Old Man's copy to fall back on.
+                if delay > MAX_RETRY_AFTER:
+                    raise last
                 time.sleep(delay)
                 continue
             if resp.status_code >= 400:

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from .util import api_stamp
+from .util import MAX_RETRY_AFTER, api_stamp, retry_after
 
 log = logging.getLogger(__name__)
 
@@ -99,10 +99,13 @@ class WomClient:
                 continue
 
             if resp.status_code == 429:
-                # Respect Retry-After when the server sends one.
-                delay = (float(resp.headers.get("Retry-After") or 0)
-                         or 15 * (attempt + 1))
+                # Respect Retry-After when the server sends one - by waiting
+                # it out, or by giving up where that is longer than a run can
+                # stand still for. Never by asking again sooner than told.
+                delay = retry_after(resp.headers) or 15 * (attempt + 1)
                 last = WomError("rate limited by the API", 429)
+                if delay > MAX_RETRY_AFTER:
+                    raise last
                 time.sleep(delay)
                 continue
 
