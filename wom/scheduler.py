@@ -34,6 +34,12 @@ DAILY_HOUR = 0
 TICK_SECONDS = 20
 
 
+# How long a run that failed outright is left before it is tried again. It
+# stays due, and the thread wakes every few seconds, so without this a crash
+# that repeats is a full pass over every player three times a minute.
+FAILURE_WAIT = timedelta(minutes=5)
+
+
 class _UsEastern(tzinfo):
     """US Eastern fallback for machines with no IANA time zone database.
 
@@ -161,6 +167,7 @@ class SlotScheduler:
         self._stop = threading.Event()
         self._running_lock = threading.Lock()
         self._busy = False
+        self._failed_at = None
 
     # -- lifecycle --------------------------------------------------------
 
@@ -180,6 +187,13 @@ class SlotScheduler:
 
     def due(self, now=None):
         now = now or datetime.now(timezone.utc)
+        if (self._failed_at is not None
+                and now - self._failed_at < FAILURE_WAIT):
+            return False
+        # Asked of the file, not of the copy read when the server started.
+        # The admin page writes through an object of its own, so a fresh
+        # install never saw its first player and stayed idle until a restart.
+        self.config.load()
         if not tracked_usernames(self.config):
             return False  # nothing to update yet
         last = parse_last_run(self.config.get("last_run", ""))
@@ -226,7 +240,9 @@ class SlotScheduler:
             self.job(trigger)
             self.config["last_run"] = stamp_now()
             self.config.save()
+            self._failed_at = None
         except Exception:
+            self._failed_at = datetime.now(timezone.utc)
             log.exception("scheduled update failed")
         finally:
             self.release()

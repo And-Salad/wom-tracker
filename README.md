@@ -197,7 +197,7 @@ does Windows) and `anthropic` for the recaps.
 packages themselves ask for less - `anthropic` and `requests` want 3.10,
 `flask` and `waitress` 3.9 - so this is a support decision rather than a
 technical floor: 3.10 stopped getting fixes on 31 October 2026. The Docker
-image ships 3.14, which is newer on purpose: a floor is the oldest thing a
+image ships 3.15, which is newer on purpose: a floor is the oldest thing a
 clone should need, and the container is ours. The tests run on both. It
 cannot live in `requirements.txt` - pip is a Python program, so the
 interpreter is already chosen by the time that file is read - so the entry
@@ -238,8 +238,8 @@ Node 22 or newer, which `engines` in `package.json` states and the
 be discovered as a stack trace inside a dependency. CI runs 24.
 
 Four jobs run on every push and pull request - see
-`.github/workflows/tests.yml`. The suite on 3.12 and 3.14 - the floor and
-the shipped runtime - the browser tests,
+`.github/workflows/tests.yml`. The suite on 3.12, 3.14 and 3.15 - the
+floor to the shipped runtime - the browser tests,
 `ruff check .` as the linter (configured in `pyproject.toml`), and a build of
 the Dockerfile, so an image that cannot be produced fails on the pull request
 rather than in the middle of a deploy. All four are required to merge, and the
@@ -353,7 +353,7 @@ wom/
 tests/               a file per concern, each against its own data directory
   js/                the browser half, run by node against jsdom
 .githooks/           ruff before a commit, opt-in per clone (see Tests)
-.github/workflows/   the tests, on 3.12 and 3.14, the linter, and the deploy
+.github/workflows/   the tests, on 3.12 to 3.15, the linter, and the deploy
 .github/             CODEOWNERS, dependabot and how to report a security bug
 docs/                why it is shaped as it is; see The rest of it, below
 data/                settings, database, prompts and logs (created on first run)

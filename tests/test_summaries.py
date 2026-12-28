@@ -96,6 +96,13 @@ def test_a_refusal_is_not_stored_as_a_summary(monkeypatch):
     assert "declined" in str(raised.value)
 
 
+def test_an_answer_that_was_cut_off_is_not_stored_as_a_summary(monkeypatch):
+    with pytest.raises(SummaryError) as raised:
+        _run(monkeypatch, reply=_Reply("A busy week, with",
+                                       stop_reason="max_tokens"))
+    assert "cut off" in str(raised.value)
+
+
 def test_an_empty_answer_is_not_stored_as_a_summary(monkeypatch):
     """Billed for and worthless - and it would be filed as that window's note."""
     with pytest.raises(SummaryError) as raised:
@@ -310,12 +317,12 @@ def test_the_round_up_falls_back_to_the_notes_model_unless_given_one():
     that is what an empty group setting has to keep meaning."""
     from wom import summaries
 
-    both = {"summary_model": "claude-haiku-4-5", "group_model": ""}
-    assert summaries.setting(both, "model", "player") == "claude-haiku-4-5"
-    assert summaries.setting(both, "model", "group") == "claude-haiku-4-5"
+    both = {"summary_model": "claude-haiku-5-5", "group_model": ""}
+    assert summaries.setting(both, "model", "player") == "claude-haiku-5-5"
+    assert summaries.setting(both, "model", "group") == "claude-haiku-5-5"
 
     split = dict(both, group_model="claude-opus-5")
-    assert summaries.setting(split, "model", "player") == "claude-haiku-4-5"
+    assert summaries.setting(split, "model", "player") == "claude-haiku-5-5"
     assert summaries.setting(split, "model", "group") == "claude-opus-5"
 
 
@@ -324,6 +331,24 @@ def test_the_admin_page_offers_the_round_up_its_own_model(signed_in):
     assert 'name="group_model"' in page and 'name="group_effort"' in page
     assert "same as above" in page, (
         "an unset group model has to be choosable, not only its default")
+
+
+def test_a_model_no_longer_offered_is_read_as_the_one_that_replaced_it(
+        signed_in):
+    """Haiku 4.5 was on the page and refuses the effort every request sends,
+    so whoever had picked it was getting no notes at all."""
+    from wom import summaries
+    from wom.config import Config
+
+    settings = Config()
+    settings["summary_model"] = settings["group_model"] = "claude-haiku-4-5"
+    settings.save()
+    for kind in ("player", "group"):
+        assert summaries.setting(settings, "model", kind) == "claude-haiku-5-5"
+    page = " ".join(signed_in.get("/admin").get_data(as_text=True).split())
+    assert page.count('value="claude-haiku-5-5" selected') == 2, (
+        "saving the page must not quietly move them to another model")
+    assert set(summaries.SUMMARY_MODELS) <= set(summaries.PRICING)
 
 
 def test_a_death_is_kept_but_never_reaches_a_recap(db, player, config):

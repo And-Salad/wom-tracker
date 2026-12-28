@@ -25,6 +25,17 @@ def test_a_wrong_password_grants_nothing(client):
     assert client.get("/admin").status_code == 302
 
 
+def test_a_password_outside_ascii_is_an_answer_and_not_a_crash(
+        client, monkeypatch):
+    refused = client.post("/admin/login", data={"password": "pässwörd"})
+    assert refused.status_code == 200
+    assert client.get("/admin").status_code == 302
+
+    monkeypatch.setenv("WOM_ADMIN_PASSWORD", "pässwörd")
+    client.post("/admin/login", data={"password": "pässwörd"})
+    assert client.get("/admin").status_code == 200
+
+
 def test_signing_in_goes_where_the_guard_sent_you(client):
     response = client.post("/admin/login?next=/admin/prompts",
                            data={"password": "test-password"})

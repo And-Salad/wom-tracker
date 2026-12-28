@@ -1,6 +1,7 @@
 """Small formatting and parsing helpers."""
 
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 _SMALL_WORDS = {"of", "the", "and", "in", "at"}
 
@@ -29,6 +30,32 @@ def api_stamp(when):
     inside the function to do it.
     """
     return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+# The longest a client here will sleep because a server asked it to. An update
+# run reads everyone in turn on one thread, so a wait is everybody's wait.
+MAX_RETRY_AFTER = 60
+
+
+def retry_after(headers, now=None):
+    """How many seconds a Retry-After header asks for, or None without one.
+
+    It comes in two shapes, a count of seconds and a date, and either may be
+    sent by a proxy in front of the server rather than the server. Anything
+    that is neither is treated as absent: this is advice about pacing, and a
+    header we cannot read is no reason to lose a run.
+    """
+    text = (headers.get("Retry-After") or "").strip()
+    if text.isascii() and text.isdigit():
+        return int(text)
+    try:
+        when = parsedate_to_datetime(text)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    now = now or datetime.now(timezone.utc)
+    return max(0.0, (when - now).total_seconds())
 
 
 def to_local(dt):

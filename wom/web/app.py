@@ -160,15 +160,21 @@ def _note_hook_attempts(app):
     is silence, and silence looks exactly like a plugin that never sent
     anything. Which of those two it is has to be answerable from a log.
 
-    The last path segment is a secret, so only its length is written down.
+    The path carries a secret, so only the words we put there ourselves are
+    written down and everything else is a length. It was only the last
+    segment that was hidden, and a URL pasted with a slash on the end has an
+    empty one: the token was the segment before it, logged in full.
     """
     @app.before_request
     def note():
         if not request.path.startswith("/hook"):
             return None
-        head, _, tail = request.path.rpartition("/")
-        log.info("hook: %s %s/<%d characters> ua=%r", request.method, head,
-                 len(tail), (request.headers.get("User-Agent") or "?")[:60])
+        shown = "/".join(
+            part if part in ("", "hook", "dink")
+            else "<{} characters>".format(len(part))
+            for part in request.path.split("/"))
+        log.info("hook: %s %s ua=%r", request.method, shown,
+                 (request.headers.get("User-Agent") or "?")[:60])
         return None
 
 

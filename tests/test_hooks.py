@@ -469,9 +469,11 @@ def test_every_attempt_at_the_hook_is_logged(client, caplog):
     with caplog.at_level(logging.INFO):
         client.get("/hook/dink/sixteen-chars-xy")
         client.post("/hook/nonsense")
+        client.post("/hook/dink/sixteen-chars-xy/")
+        client.post("/hook/dink/sixteen-chars-xy/more")
     lines = [r.getMessage() for r in caplog.records
              if r.getMessage().startswith("hook:")]
-    assert len(lines) == 2, "both the wrong method and the wrong path"
+    assert len(lines) == 4, "the wrong method and every wrong path"
     assert "GET" in lines[0] and "16 characters" in lines[0]
     assert "sixteen-chars-xy" not in " ".join(lines), "the secret is never written"
 

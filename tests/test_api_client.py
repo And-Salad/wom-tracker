@@ -103,6 +103,33 @@ def test_a_rate_limit_is_retried_and_honours_retry_after(monkeypatch):
     assert 7 in waited, "the server said seven seconds, so wait seven"
 
 
+def test_a_retry_after_that_is_a_date_is_understood(monkeypatch):
+    """The header may be either, and float() on a date took the whole run
+    down with it: a ValueError is not a WomError, so nothing caught it."""
+    from datetime import datetime, timedelta, timezone
+    from email.utils import format_datetime
+    waited = []
+    monkeypatch.setattr("wom.api.time.sleep", waited.append)
+    soon = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30),
+                           usegmt=True)
+    client = _client([FakeResponse(429, headers={"Retry-After": soon}),
+                      FakeResponse(429, headers={"Retry-After": "soon-ish"}),
+                      FakeResponse(payload={"id": 1})])
+    assert client.get_player("zezima") == {"id": 1}
+    assert any(25 < seconds <= 30 for seconds in waited)
+    assert 30 in waited, "one that cannot be read falls back to our own pace"
+
+
+def test_a_long_wait_is_given_up_on_rather_than_slept_through(monkeypatch):
+    waited = []
+    monkeypatch.setattr("wom.api.time.sleep", waited.append)
+    client = _client([FakeResponse(429, headers={"Retry-After": "3600"})])
+    with pytest.raises(WomError) as raised:
+        client.get_player("zezima")
+    assert raised.value.status == 429
+    assert len(client.session.calls) == 1 and 3600 not in waited
+
+
 def test_a_server_error_is_retried_but_a_client_error_is_not():
     client = _client([FakeResponse(503), FakeResponse(payload={"id": 1})])
     assert client.get_player("zezima") == {"id": 1}

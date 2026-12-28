@@ -37,16 +37,26 @@ DEFAULT_EFFORT = "low"
 # and forty four, so the first one after the window closes is minutes old
 # rather than hours, and nothing is gained by sitting on it.
 
-# Summaries are a few paragraphs. This is a deliberately short output, not a
-# guess - a longer cap would only invite a longer answer.
-MAX_TOKENS = 1200
+# A ceiling, not a target: the prompt sets the length, the model is never told
+# this number, and only what is written is billed. It has to be well clear of
+# the few paragraphs wanted because thinking counts toward it too - at 1200 a
+# model that thought for a while had its note cut off mid-sentence.
+MAX_TOKENS = 8000
+
+# What a note is assumed to come to, for the estimate printed before spending.
+TYPICAL_TOKENS = 1200
 
 # Per million tokens, for the estimate the CLI prints before spending anything.
 PRICING = {"claude-opus-5": (5.0, 25.0), "claude-opus-4-8": (5.0, 25.0),
-           "claude-sonnet-5": (2.0, 10.0), "claude-haiku-4-5": (1.0, 5.0)}
+           "claude-sonnet-5": (2.0, 10.0), "claude-haiku-5-5": (0.1, 0.5)}
 
 # Offered on the admin page, cheapest last.
-SUMMARY_MODELS = ("claude-opus-5", "claude-sonnet-5", "claude-haiku-4-5")
+SUMMARY_MODELS = ("claude-opus-5", "claude-sonnet-5", "claude-haiku-5-5")
+
+# Choices the page used to offer, and what a config that still holds one
+# means now. Haiku 4.5 refuses the effort setting every request here sends,
+# so nothing was ever written with it.
+REPLACED_MODELS = {"claude-haiku-4-5": "claude-haiku-5-5"}
 
 # How hard the model works before answering, which moves both the bill and the
 # quality. Offered beside the model because it is the same kind of decision:
@@ -838,11 +848,11 @@ def setting(config, name, kind="player", fallback=None):
     unset the round-up uses whatever the notes use, which is what every
     config written before this said.
     """
+    chosen = ""
     if kind == "group":
         chosen = (config.get("group_" + name) or "").strip()
-        if chosen:
-            return chosen
-    return (config.get("summary_" + name) or "").strip() or fallback
+    chosen = chosen or (config.get("summary_" + name) or "").strip() or fallback
+    return REPLACED_MODELS.get(chosen, chosen)
 
 
 def estimate(config, system, digest, kind="player"):
@@ -853,8 +863,8 @@ def estimate(config, system, digest, kind="player"):
         model=model, system=system,
         messages=[{"role": "user", "content": digest}])
     input_rate, output_rate = PRICING.get(model, PRICING[DEFAULT_MODEL])
-    # Assume the model uses most of its allowance; the real figure is lower.
-    cost = (counted.input_tokens * input_rate + MAX_TOKENS * output_rate) / 1e6
+    cost = (counted.input_tokens * input_rate
+            + TYPICAL_TOKENS * output_rate) / 1e6
     return counted.input_tokens, cost
 
 
@@ -889,6 +899,11 @@ def generate(config, system, digest, kind="player"):
 
     if response.stop_reason == "refusal":
         raise SummaryError("the model declined to answer")
+    # Half a note reads as a whole one until its last line, and stored it
+    # would stand: the window counts as written.
+    if response.stop_reason == "max_tokens":
+        raise SummaryError("the answer was cut off at {} tokens".format(
+            MAX_TOKENS))
     text = "\n".join(block.text for block in response.content if block.type == "text")
     if not text.strip():
         raise SummaryError("the model returned nothing")
