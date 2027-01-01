@@ -9,6 +9,6 @@
     "test": "cd tests/js && node --test"
   },
   "devDependencies": {
-    "jsdom": "^30.1.3"
+    "jsdom": "^31.3.0"
   }
 }
