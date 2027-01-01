@@ -12,7 +12,7 @@
 # the oldest interpreter someone cloning this should need; this is the
 # newest one, because the container is ours and gets the longer support
 # window. CI runs the suite on both, so tests.yml moves when this line does.
-FROM python:3.15.2-slim
+FROM python:3.15.3-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
